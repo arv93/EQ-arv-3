@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equalizer Digital 3-Band — Web Audio API</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-elevated: #1a2130;
+      --border: #263044;
+      --text: #eef2f7;
+      --muted: #8b9bb4;
+      --low: #22d3ee;
+      --mid: #fbbf24;
+      --high: #c084fc;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --success: #34d399;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #152036 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(192, 132, 252, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(139, 155, 180, 0.12);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.2s ease;
+    }
+
+    .status-pill.playing {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-pill.playing .status-dot {
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.82); }
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    /* Controls Bar */
+    .transport-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .transport-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-play {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+    }
+
+    .btn-play:hover { filter: brightness(1.08); }
+    .btn-play:active { transform: scale(0.97); }
+    .btn-play.active {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border-color: rgba(248, 113, 113, 0.55);
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.28);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .transport-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-ghost:hover { border-color: #3d4b66; }
+    .btn-ghost.bypassed {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--mid);
+    }
+
+    .master-vol {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 9px;
+    }
+
+    .master-vol label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .master-vol input[type="range"] {
+      width: 82px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .master-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      min-width: 34px;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* File uploader row */
+    .file-row {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .file-row.visible {
+      display: flex;
+    }
+
+    .file-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px dashed #3d4b66;
+      background: rgba(56, 189, 248, 0.06);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-picker input {
+      display: none;
+    }
+
+    .file-name {
+      font-size: 0.8rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 420px;
+    }
+
+    /* Visualizer */
+    .viz-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .viz-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #080b10;
+      border: 1px solid var(--border);
+    }
+
+    #eqCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bypass-overlay {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: var(--mid);
+      display: none;
+    }
+
+    .bypass-overlay.visible {
+      display: block;
+    }
+
+    /* Presets */
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .presets-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      color: var(--text);
+      border-color: #3d4b66;
+    }
+
+    .preset-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: var(--accent);
+    }
+
+    /* EQ Bands Grid */
+    .bands-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .band-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .band-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--band-color, var(--accent));
+      opacity: 0.9;
+    }
+
+    .band-card.bypassed {
+      opacity: 0.5;
+    }
+
+    .band-card[data-band="low"] { --band-color: var(--low); }
+    .band-card[data-band="mid"] { --band-color: var(--mid); }
+    .band-card[data-band="high"] { --band-color: var(--high); }
+
+    .band-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .band-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .band-type {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .gain-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--band-color);
+      min-width: 68px;
+      text-align: right;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .slider-label span:last-child {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    input[type="range"].eq-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].eq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--band-color, var(--accent));
+      border: 2px solid #0b0e14;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].eq-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.14);
+    }
+
+    input[type="range"].eq-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--band-color, var(--accent));
+      border: 2px solid #0b0e14;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+      cursor: grab;
+    }
+
+    .scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.67rem;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .band-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+
+    /* Signal Chain */
+    .chain-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+
+    .chain-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chain-node {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .chain-node.active {
+      color: var(--text);
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.09);
+    }
+
+    .chain-node.low.active { border-color: rgba(34, 211, 238, 0.55); color: var(--low); background: rgba(34, 211, 238, 0.09); }
+    .chain-node.mid.active { border-color: rgba(251, 191, 36, 0.55); color: var(--mid); background: rgba(251, 191, 36, 0.09); }
+    .chain-node.high.active { border-color: rgba(192, 132, 252, 0.55); color: var(--high); background: rgba(192, 132, 252, 0.09); }
+
+    .chain-arrow {
+      color: #475569;
+      font-size: 0.85rem;
+      user-select: none;
+    }
+
+    /* Notice toast */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      z-index: 50;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ESP32 Sync Panel */
+    .esp-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .esp-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .esp-status {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(139, 155, 180, 0.12);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .esp-status.ok {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .esp-status.error {
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(248, 113, 113, 0.1);
+    }
+
+    .esp-status.busy {
+      color: var(--mid);
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .esp-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .esp-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1 1 200px;
+    }
+
+    .esp-field label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .esp-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .esp-input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-save-esp {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-save-esp:hover { filter: brightness(1.08); }
+    .btn-save-esp:active { transform: scale(0.97); }
+    .btn-save-esp:disabled { opacity: 0.6; cursor: wait; }
+
+    .esp-hint {
+      margin-top: 10px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .esp-payload {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.71rem;
+      color: #94a3b8;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 10px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .bands-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .canvas-wrap {
+        height: 190px;
+      }
+
+      .transport-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .transport-left, .transport-right {
+        justify-content: space-between;
+      }
+
+      .segmented {
+        flex: 1;
+        justify-content: space-between;
+      }
+
+      .seg-btn {
+        flex: 1;
+        text-align: center;
+        padding: 7px 6px;
+        font-size: 0.76rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round">
+            <line x1="6" y1="5" x2="6" y2="19" stroke="#22d3ee"/>
+            <circle cx="6" cy="13" r="2.2" fill="#0b0e14" stroke="#22d3ee"/>
+            <line x1="12" y1="5" x2="12" y2="19" stroke="#fbbf24"/>
+            <circle cx="12" cy="9" r="2.2" fill="#0b0e14" stroke="#fbbf24"/>
+            <line x1="18" y1="5" x2="18" y2="19" stroke="#c084fc"/>
+            <circle cx="18" cy="14" r="2.2" fill="#0b0e14" stroke="#c084fc"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Equalizer Digital 3-Band</h1>
+          <p>Lab audio interaktif berbasis Web Audio API</p>
+        </div>
+      </div>
+      <div id="statusPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="statusText">Siap diputar</span>
+      </div>
+    </header>
+
+    <!-- Transport & Source -->
+    <section class="card">
+      <div class="transport-bar">
+        <div class="transport-left">
+          <button id="playBtn" class="btn-play" type="button">
+            <span id="playIcon">▶</span>
+            <span id="playLabel">Putar Audio</span>
+          </button>
+
+          <div class="segmented" role="tablist" aria-label="Pilih sumber audio">
+            <button class="seg-btn active" type="button" data-source="demo" role="tab" aria-selected="true">Demo Beat</button>
+            <button class="seg-btn" type="button" data-source="noise" role="tab" aria-selected="false">Pink Noise</button>
+            <button class="seg-btn" type="button" data-source="file" role="tab" aria-selected="false">File Audio</button>
+          </div>
+        </div>
+
+        <div class="transport-right">
+          <button id="bypassBtn" class="btn-ghost" type="button" aria-pressed="false">
+            EQ: Aktif
+          </button>
+          <div class="master-vol">
+            <label for="masterSlider">Master</label>
+            <input id="masterSlider" type="range" min="0" max="100" step="1" value="75" aria-label="Volume master">
+            <span id="masterVal" class="master-val">75%</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="fileRow" class="file-row">
+        <label class="file-picker">
+          <input id="audioFileInput" type="file" accept="audio/*">
+          <span>+ Pilih MP3 / WAV / OGG</span>
+        </label>
+        <span id="fileName" class="file-name">Belum ada file dipilih (memutar dari komputer Anda secara lokal)</span>
+      </div>
+    </section>
+
+    <!-- Visualizer -->
+    <section class="card">
+      <div class="viz-header">
+        <span class="viz-title">Spektrum &amp; Kurva Respons Frekuensi</span>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch" style="background: rgba(56, 189, 248, 0.5);"></span>Spektrum Real-time</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: #f8fafc;"></span>Kurva Total EQ</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--low);"></span>Low</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--mid);"></span>Mid</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--high);"></span>High</span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="eqCanvas"></canvas>
+        <div id="bypassOverlay" class="bypass-overlay">BYPASS AKTIF</div>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <section class="card">
+      <div class="presets-row">
+        <div class="presets-list" role="group" aria-label="Preset equalizer">
+          <button class="preset-btn active" type="button" data-preset="flat">Flat</button>
+          <button class="preset-btn" type="button" data-preset="bassBoost">Bass Boost</button>
+          <button class="preset-btn" type="button" data-preset="vocal">Vocal</button>
+          <button class="preset-btn" type="button" data-preset="treble">Treble</button>
+          <button class="preset-btn" type="button" data-preset="vShape">V-Shape</button>
+        </div>
+        <button id="resetBtn" class="btn-ghost" type="button">Reset Default</button>
+      </div>
+
+      <div class="bands-grid">
+        <!-- LOW -->
+        <div class="band-card" data-band="low">
+          <div class="band-top">
+            <div>
+              <div class="band-name">Low (Bass)</div>
+              <div class="band-type">Filter: lowshelf</div>
+            </div>
+            <div id="lowGainBadge" class="gain-badge">0.0 dB</div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Gain</span>
+              <span>-12 s/d +12 dB</span>
+            </div>
+            <input id="lowGain" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Gain Low Bass">
+            <div class="scale-ticks"><span>-12</span><span>0</span><span>+12</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Frekuensi</span>
+              <span id="lowFreqVal">250 Hz</span>
+            </div>
+            <input id="lowFreq" class="eq-slider" type="range" min="60" max="500" step="10" value="250" aria-label="Frekuensi Low Bass">
+          </div>
+
+          <p class="band-hint">Mengatur dentuman kick drum dan nada bass yang dalam.</p>
+        </div>
+
+        <!-- MID -->
+        <div class="band-card" data-band="mid">
+          <div class="band-top">
+            <div>
+              <div class="band-name">Mid (Vokal)</div>
+              <div class="band-type">Filter: peaking (Q = 1.0)</div>
+            </div>
+            <div id="midGainBadge" class="gain-badge">0.0 dB</div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Gain</span>
+              <span>-12 s/d +12 dB</span>
+            </div>
+            <input id="midGain" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Gain Mid Vokal">
+            <div class="scale-ticks"><span>-12</span><span>0</span><span>+12</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Frekuensi</span>
+              <span id="midFreqVal">1000 Hz</span>
+            </div>
+            <input id="midFreq" class="eq-slider" type="range" min="350" max="3500" step="50" value="1000" aria-label="Frekuensi Mid Vokal">
+          </div>
+
+          <p class="band-hint">Mengatur kejelasan vokal, gitar, piano, dan instrumen utama.</p>
+        </div>
+
+        <!-- HIGH -->
+        <div class="band-card" data-band="high">
+          <div class="band-top">
+            <div>
+              <div class="band-name">High (Treble)</div>
+              <div class="band-type">Filter: highshelf</div>
+            </div>
+            <div id="highGainBadge" class="gain-badge">0.0 dB</div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Gain</span>
+              <span>-12 s/d +12 dB</span>
+            </div>
+            <input id="highGain" class="eq-slider" type="range" min="-12" max="12" step="0.5" value="0" aria-label="Gain High Treble">
+            <div class="scale-ticks"><span>-12</span><span>0</span><span>+12</span></div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Frekuensi</span>
+              <span id="highFreqVal">4000 Hz</span>
+            </div>
+            <input id="highFreq" class="eq-slider" type="range" min="2000" max="10000" step="100" value="4000" aria-label="Frekuensi High Treble">
+          </div>
+
+          <p class="band-hint">Mengatur kecerahan suara, simbal, hi-hat, dan detail atas.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESP32 Sync Panel -->
+    <section class="card">
+      <div class="esp-header">
+        <span class="esp-title">Sinkronisasi ke ESP32 (WiFi Lokal)</span>
+        <span id="espStatus" class="esp-status">Belum terhubung</span>
+      </div>
+
+      <div class="esp-controls">
+        <div class="esp-field">
+          <label for="espIpInput">Alamat IP ESP32</label>
+          <input id="espIpInput" class="esp-input" type="text" placeholder="192.168.4.1" value="192.168.4.1" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="esp-field" style="flex: 0 0 auto;">
+          <label>Protokol Kirim</label>
+          <div class="segmented" role="group" aria-label="Pilih protokol ESP32">
+            <button id="protoHttpBtn" class="seg-btn active" type="button" data-proto="http">HTTP POST</button>
+            <button id="protoWsBtn" class="seg-btn" type="button" data-proto="ws">WebSocket</button>
+          </div>
+        </div>
+
+        <button id="saveEspBtn" class="btn-save-esp" type="button">
+          <span>Simpan ke ESP32</span>
+        </button>
+      </div>
+
+      <div class="esp-hint">
+        <span id="espEndpointHint">Tujuan: http://192.168.4.1/eq</span>
+        <span>Pastikan HP &amp; ESP32 berada di jaringan WiFi yang sama</span>
+      </div>
+      <div id="espPayloadPreview" class="esp-payload"></div>
+    </section>
+
+    <!-- Signal Chain Info -->
+    <section class="card">
+      <div class="chain-title">Alur Sinyal Web Audio API (Signal Chain)</div>
+      <div class="chain-flow">
+        <span id="nodeSource" class="chain-node">Sumber Audio</span>
+        <span class="chain-arrow">→</span>
+        <span id="nodeLow" class="chain-node low">Low Filter</span>
+        <span class="chain-arrow">→</span>
+        <span id="nodeMid" class="chain-node mid">Mid Filter</span>
+        <span class="chain-arrow">→</span>
+        <span id="nodeHigh" class="chain-node high">High Filter</span>
+        <span class="chain-arrow">→</span>
+        <span id="nodeMaster" class="chain-node">Master Gain</span>
+        <span class="chain-arrow">→</span>
+        <span id="nodeOut" class="chain-node">Speaker</span>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <audio id="audioEl" loop crossorigin="anonymous"></audio>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        flat:      { lowGain: 0,    midGain: 0,    highGain: 0,    lowFreq: 250, midFreq: 1000, highFreq: 4000 },
+        bassBoost: { lowGain: 8,    midGain: 0,    highGain: -1,   lowFreq: 220, midFreq: 1000, highFreq: 4000 },
+        vocal:     { lowGain: -2.5, midGain: 6.5,  highGain: 2,    lowFreq: 250, midFreq: 1400, highFreq: 4500 },
+        treble:    { lowGain: -1.5, midGain: 1,    highGain: 8,    lowFreq: 250, midFreq: 1000, highFreq: 4200 },
+        vShape:    { lowGain: 7,    midGain: -4.5, highGain: 6.5,  lowFreq: 200, midFreq: 950,  highFreq: 4800 }
+      };
+
+      const state = {
+        isPlaying: false,
+        source: "demo",
+        bypass: false,
+        master: 0.75,
+        lowGain: 0,
+        midGain: 0,
+        highGain: 0,
+        lowFreq: 250,
+        midFreq: 1000,
+        highFreq: 4000,
+        activePreset: "flat",
+        fileUrl: null,
+        fileName: "",
+        espIp: "192.168.4.1",
+        espProto: "http"
+      };
+
+      try {
+        const savedIp = localStorage.getItem("eq_esp_ip");
+        const savedProto = localStorage.getItem("eq_esp_proto");
+        if (savedIp) state.espIp = savedIp;
+        if (savedProto === "http" || savedProto === "ws") state.espProto = savedProto;
+      } catch (_) {}
+
+      // Audio objects
+      let audioCtx = null;
+      let inputBus = null;
+      let lowFilter = null;
+      let midFilter = null;
+      let highFilter = null;
+      let masterGain = null;
+      let analyser = null;
+      let mediaElSource = null;
+      let noiseSource = null;
+      let demoTimer = null;
+      let demoStep = 0;
+      let rafId = null;
+
+      // Offline frequency math helper for curve preview even before audio starts
+      const MIN_FREQ = 20;
+      const MAX_FREQ = 20000;
+      const CURVE_POINTS = 220;
+      const freqs = new Float32Array(CURVE_POINTS);
+      for (let i = 0; i < CURVE_POINTS; i++) {
+        freqs[i] = MIN_FREQ * Math.pow(MAX_FREQ / MIN_FREQ, i / (CURVE_POINTS - 1));
+      }
+      const magLow = new Float32Array(CURVE_POINTS);
+      const magMid = new Float32Array(CURVE_POINTS);
+      const magHigh = new Float32Array(CURVE_POINTS);
+      const phaseTmp = new Float32Array(CURVE_POINTS);
+
+      // DOM refs
+      const playBtn = document.getElementById("playBtn");
+      const playIcon = document.getElementById("playIcon");
+      const playLabel = document.getElementById("playLabel");
+      const statusPill = document.getElementById("statusPill");
+      const statusText = document.getElementById("statusText");
+      const bypassBtn = document.getElementById("bypassBtn");
+      const bypassOverlay = document.getElementById("bypassOverlay");
+      const masterSlider = document.getElementById("masterSlider");
+      const masterVal = document.getElementById("masterVal");
+      const resetBtn = document.getElementById("resetBtn");
+      const fileRow = document.getElementById("fileRow");
+      const audioFileInput = document.getElementById("audioFileInput");
+      const fileNameEl = document.getElementById("fileName");
+      const audioEl = document.getElementById("audioEl");
+      const canvas = document.getElementById("eqCanvas");
+      const ctx = canvas.getContext("2d");
+      const toastEl = document.getElementById("toast");
+
+      const lowGainInput = document.getElementById("lowGain");
+      const midGainInput = document.getElementById("midGain");
+      const highGainInput = document.getElementById("highGain");
+      const lowFreqInput = document.getElementById("lowFreq");
+      const midFreqInput = document.getElementById("midFreq");
+      const highFreqInput = document.getElementById("highFreq");
+
+      const lowGainBadge = document.getElementById("lowGainBadge");
+      const midGainBadge = document.getElementById("midGainBadge");
+      const highGainBadge = document.getElementById("highGainBadge");
+      const lowFreqVal = document.getElementById("lowFreqVal");
+      const midFreqVal = document.getElementById("midFreqVal");
+      const highFreqVal = document.getElementById("highFreqVal");
+
+      const segButtons = Array.from(document.querySelectorAll(".seg-btn[data-source]"));
+      const presetButtons = Array.from(document.querySelectorAll(".preset-btn"));
+      const bandCards = Array.from(document.querySelectorAll(".band-card"));
+
+      const nodeSource = document.getElementById("nodeSource");
+      const nodeLow = document.getElementById("nodeLow");
+      const nodeMid = document.getElementById("nodeMid");
+      const nodeHigh = document.getElementById("nodeHigh");
+      const nodeMaster = document.getElementById("nodeMaster");
+      const nodeOut = document.getElementById("nodeOut");
+
+      const espIpInput = document.getElementById("espIpInput");
+      const protoHttpBtn = document.getElementById("protoHttpBtn");
+      const protoWsBtn = document.getElementById("protoWsBtn");
+      const saveEspBtn = document.getElementById("saveEspBtn");
+      const espStatusEl = document.getElementById("espStatus");
+      const espEndpointHint = document.getElementById("espEndpointHint");
+      const espPayloadPreview = document.getElementById("espPayloadPreview");
+      let espSocket = null;
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+      }
+
+      function formatDb(v) {
+        const num = Number(v);
+        const prefix = num > 0 ? "+" : "";
+        return `${prefix}${num.toFixed(1)} dB`;
+      }
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+
+          inputBus = audioCtx.createGain();
+          inputBus.gain.value = 1;
+
+          lowFilter = audioCtx.createBiquadFilter();
+          lowFilter.type = "lowshelf";
+
+          midFilter = audioCtx.createBiquadFilter();
+          midFilter.type = "peaking";
+          midFilter.Q.value = 1.0;
+
+          highFilter = audioCtx.createBiquadFilter();
+          highFilter.type = "highshelf";
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = state.master;
+
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.82;
+
+          // Signal chain: inputBus -> low -> mid -> high -> master -> analyser -> destination
+          inputBus.connect(lowFilter);
+          lowFilter.connect(midFilter);
+          midFilter.connect(highFilter);
+          highFilter.connect(masterGain);
+          masterGain.connect(analyser);
+          analyser.connect(audioCtx.destination);
+
+          mediaElSource = audioCtx.createMediaElementSource(audioEl);
+          mediaElSource.connect(inputBus);
+
+          applyFilterParams();
+        }
+
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function applyFilterParams() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const effectiveLow = state.bypass ? 0 : state.lowGain;
+        const effectiveMid = state.bypass ? 0 : state.midGain;
+        const effectiveHigh = state.bypass ? 0 : state.highGain;
+
+        lowFilter.frequency.setTargetAtTime(state.lowFreq, now, 0.02);
+        lowFilter.gain.setTargetAtTime(effectiveLow, now, 0.02);
+
+        midFilter.frequency.setTargetAtTime(state.midFreq, now, 0.02);
+        midFilter.gain.setTargetAtTime(effectiveMid, now, 0.02);
+
+        highFilter.frequency.setTargetAtTime(state.highFreq, now, 0.02);
+        highFilter.gain.setTargetAtTime(effectiveHigh, now, 0.02);
+
+        masterGain.gain.setTargetAtTime(state.master, now, 0.02);
+      }
+
+      // Built-in Pink Noise generator
+      function startPinkNoise() {
+        stopNoise();
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const output = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+          b6 = white * 0.115926;
+        }
+        noiseSource = audioCtx.createBufferSource();
+        noiseSource.buffer = buffer;
+        noiseSource.loop = true;
+        noiseSource.connect(inputBus);
+        noiseSource.start();
+      }
+
+      function stopNoise() {
+        if (noiseSource) {
+          try {
+            noiseSource.stop();
+            noiseSource.disconnect();
+          } catch (_) {}
+          noiseSource = null;
+        }
+      }
+
+      // Built-in Demo Beat (Kick + Bass + Mid Chord + Crisp Hi-Hat)
+      function triggerDemoStep() {
+        if (!audioCtx || !state.isPlaying || state.source !== "demo") return;
+        const now = audioCtx.currentTime;
+        const step = demoStep % 16;
+
+        // Kick on 0, 4, 8, 12 (strong low-end)
+        if (step % 4 === 0) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          gain.gain.setValueAtTime(0.55, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(inputBus);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        }
+
+        // Bassline groove
+        const bassNotes = [55, 55, 65.41, 73.42, 55, 55, 82.41, 73.42];
+        if (step % 2 === 0) {
+          const note = bassNotes[(step / 2) % bassNotes.length];
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const lp = audioCtx.createBiquadFilter();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(note, now);
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(280, now);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(lp);
+          lp.connect(gain);
+          gain.connect(inputBus);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+
+        // Warm Mid Chord Stab on 0 and 6 and 12 (strong mid-range)
+        if (step === 0 || step === 6 || step === 12) {
+          const chords = {
+            0: [220, 261.63, 329.63],   // Am
+            6: [261.63, 329.63, 392.0], // C
+            12: [196.0, 246.94, 293.66] // G
+          };
+          chords[step].forEach((freq) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+            osc.connect(gain);
+            gain.connect(inputBus);
+            osc.start(now);
+            osc.stop(now + 0.44);
+          });
+        }
+
+        // Snare / Clap on 4 and 12 (mid + high)
+        if (step === 4 || step === 12) {
+          const dur = 0.14;
+          const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buf;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = 1800;
+          bp.Q.value = 0.8;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.22, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          noise.connect(bp);
+          bp.connect(g);
+          g.connect(inputBus);
+          noise.start(now);
+        }
+
+        // Crisp Hi-Hat every off-beat (strong high-end)
+        if (step % 2 === 1 || step === 14) {
+          const dur = step === 14 ? 0.09 : 0.055;
+          const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          const hat = audioCtx.createBufferSource();
+          hat.buffer = buf;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.value = 6500;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.11, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          hat.connect(hp);
+          hp.connect(g);
+          g.connect(inputBus);
+          hat.start(now);
+        }
+
+        demoStep++;
+      }
+
+      function startDemoBeat() {
+        stopDemoBeat();
+        demoStep = 0;
+        triggerDemoStep();
+        demoTimer = setInterval(triggerDemoStep, 145); // ~103 BPM 16th notes
+      }
+
+      function stopDemoBeat() {
+        if (demoTimer) {
+          clearInterval(demoTimer);
+          demoTimer = null;
+        }
+      }
+
+      function stopAllSources() {
+        stopDemoBeat();
+        stopNoise();
+        audioEl.pause();
+      }
+
+      function startActiveSource() {
+        ensureAudioContext();
+        stopAllSources();
+
+        if (state.source === "demo") {
+          startDemoBeat();
+          return true;
+        }
+        if (state.source === "noise") {
+          startPinkNoise();
+          return true;
+        }
+        if (state.source === "file") {
+          if (!state.fileUrl) {
+            showToast("Pilih file audio (MP3/WAV/OGG) terlebih dahulu.");
+            return false;
+          }
+          audioEl.play().catch(() => {
+            showToast("Tidak bisa memutar file audio ini. Coba format lain.");
+          });
+          return true;
+        }
+        return false;
+      }
+
+      function togglePlay() {
+        if (state.isPlaying) {
+          stopAllSources();
+          state.isPlaying = false;
+        } else {
+          const started = startActiveSource();
+          state.isPlaying = started;
+        }
+        renderUI();
+      }
+
+      function setSource(src) {
+        if (state.source === src) return;
+        state.source = src;
+        if (state.isPlaying) {
+          const started = startActiveSource();
+          if (!started) state.isPlaying = false;
+        }
+        renderUI();
+      }
+
+      function applyPreset(name) {
+        const p = PRESETS[name];
+        if (!p) return;
+        state.lowGain = p.lowGain;
+        state.midGain = p.midGain;
+        state.highGain = p.highGain;
+        state.lowFreq = p.lowFreq;
+        state.midFreq = p.midFreq;
+        state.highFreq = p.highFreq;
+        state.activePreset = name;
+        applyFilterParams();
+        renderUI();
+      }
+
+      function clearPresetHighlight() {
+        state.activePreset = null;
+        presetButtons.forEach((btn) => btn.classList.remove("active"));
+      }
+
+      function renderUI() {
+        // Play button & status
+        playBtn.classList.toggle("active", state.isPlaying);
+        playIcon.textContent = state.isPlaying ? "■" : "▶";
+        playLabel.textContent = state.isPlaying ? "Hentikan" : "Putar Audio";
+        statusPill.classList.toggle("playing", state.isPlaying);
+        statusText.textContent = state.isPlaying
+          ? `Memutar: ${state.source === "demo" ? "Demo Beat" : state.source === "noise" ? "Pink Noise" : "File Audio"}`
+          : "Siap diputar";
+
+        // Source tabs
+        segButtons.forEach((btn) => {
+          const active = btn.dataset.source === state.source;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        fileRow.classList.toggle("visible", state.source === "file");
+
+        // Bypass
+        bypassBtn.classList.toggle("bypassed", state.bypass);
+        bypassBtn.setAttribute("aria-pressed", state.bypass ? "true" : "false");
+        bypassBtn.textContent = state.bypass ? "EQ: Bypass" : "EQ: Aktif";
+        bypassOverlay.classList.toggle("visible", state.bypass);
+        bandCards.forEach((card) => card.classList.toggle("bypassed", state.bypass));
+
+        // Master
+        masterSlider.value = Math.round(state.master * 100);
+        masterVal.textContent = `${Math.round(state.master * 100)}%`;
+
+        // Band controls
+        lowGainInput.value = state.lowGain;
+        midGainInput.value = state.midGain;
+        highGainInput.value = state.highGain;
+        lowFreqInput.value = state.lowFreq;
+        midFreqInput.value = state.midFreq;
+        highFreqInput.value = state.highFreq;
+
+        lowGainBadge.textContent = formatDb(state.lowGain);
+        midGainBadge.textContent = formatDb(state.midGain);
+        highGainBadge.textContent = formatDb(state.highGain);
+        lowFreqVal.textContent = `${state.lowFreq} Hz`;
+        midFreqVal.textContent = `${state.midFreq} Hz`;
+        highFreqVal.textContent = `${state.highFreq} Hz`;
+
+        // Presets
+        presetButtons.forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
+        });
+
+        // ESP32 sync preview
+        updateEspUI();
+
+        // Signal chain nodes
+        nodeSource.classList.toggle("active", state.isPlaying);
+        nodeLow.classList.toggle("active", state.isPlaying && !state.bypass);
+        nodeMid.classList.toggle("active", state.isPlaying && !state.bypass);
+        nodeHigh.classList.toggle("active", state.isPlaying && !state.bypass);
+        nodeMaster.classList.toggle("active", state.isPlaying);
+        nodeOut.classList.toggle("active", state.isPlaying);
+      }
+
+      // Event Listeners
+      playBtn.addEventListener("click", togglePlay);
+
+      segButtons.forEach((btn) => {
+        btn.addEventListener("click", () => setSource(btn.dataset.source));
+      });
+
+      bypassBtn.addEventListener("click", () => {
+        state.bypass = !state.bypass;
+        applyFilterParams();
+        renderUI();
+      });
+
+      masterSlider.addEventListener("input", () => {
+        state.master = Number(masterSlider.value) / 100;
+        applyFilterParams();
+        masterVal.textContent = `${Math.round(state.master * 100)}%`;
+      });
+
+      resetBtn.addEventListener("click", () => {
+        state.bypass = false;
+        applyPreset("flat");
+        showToast("EQ dikembalikan ke Flat (0 dB).");
+      });
+
+      presetButtons.forEach((btn) => {
+        btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+      });
+
+      audioFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+        state.fileUrl = URL.createObjectURL(file);
+        state.fileName = file.name;
+        fileNameEl.textContent = file.name;
+        audioEl.src = state.fileUrl;
+        if (state.source === "file") {
+          ensureAudioContext();
+          stopAllSources();
+          audioEl.play().then(() => {
+            state.isPlaying = true;
+            renderUI();
+          }).catch(() => {
+            showToast("Klik 'Putar Audio' untuk memulai file.");
+          });
+        }
+      });
+
+      function bindBandSlider(input, key, onUpdate) {
+        input.addEventListener("input", () => {
+          state[key] = Number(input.value);
+          clearPresetHighlight();
+          applyFilterParams();
+          onUpdate();
+          updateEspUI();
+        });
+      }
+
+      bindBandSlider(lowGainInput, "lowGain", () => (lowGainBadge.textContent = formatDb(state.lowGain)));
+      bindBandSlider(midGainInput, "midGain", () => (midGainBadge.textContent = formatDb(state.midGain)));
+      bindBandSlider(highGainInput, "highGain", () => (highGainBadge.textContent = formatDb(state.highGain)));
+      bindBandSlider(lowFreqInput, "lowFreq", () => (lowFreqVal.textContent = `${state.lowFreq} Hz`));
+      bindBandSlider(midFreqInput, "midFreq", () => (midFreqVal.textContent = `${state.midFreq} Hz`));
+      bindBandSlider(highFreqInput, "highFreq", () => (highFreqVal.textContent = `${state.highFreq} Hz`));
+
+      // Spacebar shortcut to play/stop (avoid hijacking inputs/buttons)
+      document.addEventListener("keydown", (e) => {
+        if (e.code === "Space" && !["INPUT", "BUTTON", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+
+      // Fallback analytical biquad magnitude curve (in dB) when AudioContext is not yet created
+      function calcFilterDbOffline(type, f0, gainDb, Q) {
+        const fs = 48000;
+        const out = new Float32Array(CURVE_POINTS);
+        if (gainDb === 0) return out;
+        const A = Math.pow(10, gainDb / 40);
+        const w0 = (2 * Math.PI * f0) / fs;
+        const cosW0 = Math.cos(w0);
+        const sinW0 = Math.sin(w0);
+        let b0, b1, b2, a0, a1, a2;
+
+        if (type === "lowshelf") {
+          const alpha = sinW0 / Math.sqrt(2);
+          const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha);
+          b1 = 2 * A * ((A - 1) - (A + 1) * cosW0);
+          b2 = A * ((A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha);
+          a0 = (A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha;
+          a1 = -2 * ((A - 1) + (A + 1) * cosW0);
+          a2 = (A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha;
+        } else if (type === "highshelf") {
+          const alpha = sinW0 / Math.sqrt(2);
+          const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+          b0 = A * ((A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha);
+          b1 = -2 * A * ((A - 1) + (A + 1) * cosW0);
+          b2 = A * ((A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha);
+          a0 = (A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha;
+          a1 = 2 * ((A - 1) - (A + 1) * cosW0);
+          a2 = (A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha;
+        } else {
+          const alpha = sinW0 / (2 * Q);
+          b0 = 1 + alpha * A;
+          b1 = -2 * cosW0;
+          b2 = 1 - alpha * A;
+          a0 = 1 + alpha / A;
+          a1 = -2 * cosW0;
+          a2 = 1 - alpha / A;
+        }
+
+        for (let i = 0; i < CURVE_POINTS; i++) {
+          const w = (2 * Math.PI * freqs[i]) / fs;
+          const cw = Math.cos(w);
+          const sw = Math.sin(w);
+          const c2w = Math.cos(2 * w);
+          const s2w = Math.sin(2 * w);
+          const numR = b0 + b1 * cw + b2 * c2w;
+          const numI = -(b1 * sw + b2 * s2w);
+          const denR = a0 + a1 * cw + a2 * c2w;
+          const denI = -(a1 * sw + a2 * s2w);
+          const mag = Math.sqrt((numR * numR + numI * numI) / (denR * denR + denI * denI));
+          out[i] = 20 * Math.log10(Math.max(mag, 1e-6));
+        }
+        return out;
+      }
+
+      // Canvas sizing & drawing
+      let viewW = 600;
+      let viewH = 220;
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(240, rect.width);
+        viewH = Math.max(160, rect.height);
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+
+      function freqToX(freq, padL, plotW) {
+        return padL + (Math.log(freq / MIN_FREQ) / Math.log(MAX_FREQ / MIN_FREQ)) * plotW;
+      }
+
+      function dbToY(db, padT, plotH) {
+        const clamped = Math.max(-15, Math.min(15, db));
+        return padT + ((15 - clamped) / 30) * plotH;
+      }
+
+      function drawCurve(dbArray, padL, padT, plotW, plotH, color, lineWidth, fill) {
+        ctx.beginPath();
+        for (let i = 0; i < CURVE_POINTS; i++) {
+          const x = freqToX(freqs[i], padL, plotW);
+          const y = dbToY(dbArray[i], padT, plotH);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+
+        if (fill) {
+          const zeroY = dbToY(0, padT, plotH);
+          ctx.lineTo(padL + plotW, zeroY);
+          ctx.lineTo(padL, zeroY);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+      }
+
+      function drawFrame() {
+        const padL = 38;
+        const padR = 14;
+        const padT = 16;
+        const padB = 24;
+        const plotW = viewW - padL - padR;
+        const plotH = viewH - padT - padB;
+
+        ctx.clearRect(0, 0, viewW, viewH);
+
+        // Background subtle gradient
+        const bgGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        bgGrad.addColorStop(0, "rgba(56, 189, 248, 0.03)");
+        bgGrad.addColorStop(1, "rgba(11, 14, 20, 0)");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(padL, padT, plotW, plotH);
+
+        // Grid lines: dB
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        [-12, -6, 0, 6, 12].forEach((db) => {
+          const y = dbToY(db, padT, plotH);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + plotW, y);
+          ctx.strokeStyle = db === 0 ? "rgba(148, 163, 184, 0.35)" : "rgba(51, 65, 85, 0.45)";
+          ctx.lineWidth = db === 0 ? 1.2 : 1;
+          ctx.stroke();
+          ctx.fillStyle = db === 0 ? "#cbd5e1" : "#64748b";
+          ctx.fillText(db > 0 ? `+${db}` : `${db}`, padL - 6, y);
+        });
+
+        // Grid lines: Frequency
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        [50, 100, 250, 500, 1000, 2000, 4000, 8000, 16000].forEach((f) => {
+          const x = freqToX(f, padL, plotW);
+          ctx.beginPath();
+          ctx.moveTo(x, padT);
+          ctx.lineTo(x, padT + plotH);
+          ctx.strokeStyle = "rgba(51, 65, 85, 0.38)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = "#64748b";
+          ctx.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, x, padT + plotH + 6);
+        });
+
+        // Live FFT Spectrum
+        if (analyser && state.isPlaying) {
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(dataArray);
+          const nyquist = audioCtx.sampleRate / 2;
+          const barCount = 64;
+
+          for (let i = 0; i < barCount; i++) {
+            const fStart = MIN_FREQ * Math.pow(MAX_FREQ / MIN_FREQ, i / barCount);
+            const fEnd = MIN_FREQ * Math.pow(MAX_FREQ / MIN_FREQ, (i + 1) / barCount);
+            const binStart = Math.max(0, Math.floor((fStart / nyquist) * dataArray.length));
+            const binEnd = Math.min(dataArray.length - 1, Math.max(binStart, Math.ceil((fEnd / nyquist) * dataArray.length)));
+            let sum = 0;
+            for (let b = binStart; b <= binEnd; b++) sum += dataArray[b];
+            const avg = sum / (binEnd - binStart + 1);
+            const norm = avg / 255;
+
+            const x1 = freqToX(fStart, padL, plotW);
+            const x2 = freqToX(fEnd, padL, plotW);
+            const barW = Math.max(1.5, x2 - x1 - 1.5);
+            const barH = norm * plotH;
+            const y = padT + plotH - barH;
+
+            const hue = fStart < 300 ? "#22d3ee" : fStart < 3200 ? "#38bdf8" : "#c084fc";
+            ctx.fillStyle = hue;
+            ctx.globalAlpha = 0.28 + norm * 0.35;
+            ctx.fillRect(x1, y, barW, barH);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // EQ Response Curves
+        let lowDb, midDb, highDb;
+        if (lowFilter && midFilter && highFilter) {
+          lowFilter.getFrequencyResponse(freqs, magLow, phaseTmp);
+          midFilter.getFrequencyResponse(freqs, magMid, phaseTmp);
+          highFilter.getFrequencyResponse(freqs, magHigh, phaseTmp);
+          lowDb = new Float32Array(CURVE_POINTS);
+          midDb = new Float32Array(CURVE_POINTS);
+          highDb = new Float32Array(CURVE_POINTS);
+          for (let i = 0; i < CURVE_POINTS; i++) {
+            lowDb[i] = 20 * Math.log10(Math.max(magLow[i], 1e-6));
+            midDb[i] = 20 * Math.log10(Math.max(magMid[i], 1e-6));
+            highDb[i] = 20 * Math.log10(Math.max(magHigh[i], 1e-6));
+          }
+        } else {
+          lowDb = calcFilterDbOffline("lowshelf", state.lowFreq, state.bypass ? 0 : state.lowGain, 0.707);
+          midDb = calcFilterDbOffline("peaking", state.midFreq, state.bypass ? 0 : state.midGain, 1.0);
+          highDb = calcFilterDbOffline("highshelf", state.highFreq, state.bypass ? 0 : state.highGain, 0.707);
+        }
+
+        const totalDb = new Float32Array(CURVE_POINTS);
+        for (let i = 0; i < CURVE_POINTS; i++) {
+          totalDb[i] = lowDb[i] + midDb[i] + highDb[i];
+        }
+
+        // Individual band subtle curves
+        drawCurve(lowDb, padL, padT, plotW, plotH, "rgba(34, 211, 238, 0.55)", 1.3, null);
+        drawCurve(midDb, padL, padT, plotW, plotH, "rgba(251, 191, 36, 0.55)", 1.3, null);
+        drawCurve(highDb, padL, padT, plotW, plotH, "rgba(192, 132, 252, 0.55)", 1.3, null);
+
+        // Total EQ curve
+        drawCurve(
+          totalDb,
+          padL,
+          padT,
+          plotW,
+          plotH,
+          state.bypass ? "rgba(251, 191, 36, 0.85)" : "#f8fafc",
+          2.4,
+          state.bypass ? null : "rgba(248, 250, 252, 0.08)"
+        );
+
+        // Band marker dots
+        const markers = [
+          { f: state.lowFreq, g: state.bypass ? 0 : state.lowGain, c: "#22d3ee" },
+          { f: state.midFreq, g: state.bypass ? 0 : state.midGain, c: "#fbbf24" },
+          { f: state.highFreq, g: state.bypass ? 0 : state.highGain, c: "#c084fc" }
+        ];
+        markers.forEach((m) => {
+          const x = freqToX(m.f, padL, plotW);
+          const y = dbToY(m.g, padT, plotH);
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#0b0e14";
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = m.c;
+          ctx.stroke();
+        });
+
+        rafId = requestAnimationFrame(drawFrame);
+      }
+
+      // ESP32 Sync helpers
+      function cleanEspHost(raw) {
+        return (raw || "").trim().replace(/^https?:\/\//i, "").replace(/^wss?:\/\//i, "").replace(/\/+$/, "");
+      }
+
+      function buildEspPayload() {
+        return {
+          lowGain: state.lowGain,
+          midGain: state.midGain,
+          highGain: state.highGain,
+          lowFreq: state.lowFreq,
+          midFreq: state.midFreq,
+          highFreq: state.highFreq,
+          bypass: state.bypass,
+          save: true
+        };
+      }
+
+      function setEspStatus(text, tone) {
+        espStatusEl.textContent = text;
+        espStatusEl.className = "esp-status" + (tone ? " " + tone : "");
+      }
+
+      function updateEspUI() {
+        if (document.activeElement !== espIpInput) {
+          espIpInput.value = state.espIp;
+        }
+        protoHttpBtn.classList.toggle("active", state.espProto === "http");
+        protoWsBtn.classList.toggle("active", state.espProto === "ws");
+
+        const host = cleanEspHost(state.espIp) || "192.168.4.1";
+        espEndpointHint.textContent = state.espProto === "http"
+          ? `Tujuan: http://${host}/eq`
+          : `Tujuan: ws://${host}:81`;
+        espPayloadPreview.textContent = JSON.stringify(buildEspPayload(), null, 2);
+      }
+
+      function saveEspPreferences() {
+        try {
+          localStorage.setItem("eq_esp_ip", state.espIp);
+          localStorage.setItem("eq_esp_proto", state.espProto);
+        } catch (_) {}
+      }
+
+      async function sendPresetHttp(host, payload) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+        try {
+          const res = await fetch(`http://${host}/eq`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return true;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          throw err;
+        }
+      }
+
+      function sendPresetWebSocket(host, payload) {
+        return new Promise((resolve, reject) => {
+          const wsUrl = host.includes(":") ? `ws://${host}` : `ws://${host}:81`;
+          let settled = false;
+          const finish = (ok, err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (ok) resolve(true);
+            else reject(err || new Error("WebSocket gagal"));
+          };
+          const timer = setTimeout(() => {
+            try { if (espSocket) espSocket.close(); } catch (_) {}
+            finish(false, new Error("Timeout koneksi WebSocket"));
+          }, 4500);
+
+          try {
+            if (espSocket && espSocket.readyState === WebSocket.OPEN && espSocket.url.startsWith(wsUrl)) {
+              espSocket.send(JSON.stringify(payload));
+              finish(true);
+              return;
+            }
+            if (espSocket) {
+              try { espSocket.close(); } catch (_) {}
+            }
+            espSocket = new WebSocket(wsUrl);
+            espSocket.addEventListener("open", () => {
+              espSocket.send(JSON.stringify(payload));
+              finish(true);
+            });
+            espSocket.addEventListener("error", () => {
+              finish(false, new Error("Tidak bisa membuka WebSocket ke ESP32"));
+            });
+          } catch (err) {
+            finish(false, err);
+          }
+        });
+      }
+
+      espIpInput.addEventListener("input", () => {
+        state.espIp = espIpInput.value.trim();
+        saveEspPreferences();
+        updateEspUI();
+      });
+
+      [protoHttpBtn, protoWsBtn].forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.espProto = btn.dataset.proto;
+          saveEspPreferences();
+          updateEspUI();
+        });
+      });
+
+      saveEspBtn.addEventListener("click", async () => {
+        const host = cleanEspHost(espIpInput.value);
+        if (!host) {
+          setEspStatus("IP belum diisi", "error");
+          showToast("Masukkan alamat IP ESP32 terlebih dahulu.");
+          return;
+        }
+        state.espIp = host;
+        saveEspPreferences();
+        const payload = buildEspPayload();
+
+        saveEspBtn.disabled = true;
+        setEspStatus("Mengirim...", "busy");
+        try {
+          if (state.espProto === "http") {
+            await sendPresetHttp(host, payload);
+          } else {
+            await sendPresetWebSocket(host, payload);
+          }
+          setEspStatus("Tersimpan di ESP32", "ok");
+          showToast(`Preset EQ berhasil dikirim ke ${host}.`);
+        } catch (err) {
+          setEspStatus("Gagal terhubung", "error");
+          showToast("Gagal mengirim ke ESP32. Cek IP, jaringan WiFi, atau jalankan dari APK/browser lokal.");
+        } finally {
+          saveEspBtn.disabled = false;
+        }
+      });
+
+      // Initialize
+      resizeCanvas();
+      renderUI();
+      if (rafId) cancelAnimationFrame(rafId);
+      drawFrame();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "appId": "com.contoh.equalizer3band",
+  "appName": "Equalizer 3-Band",
+  "webDir": "www",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  }
+}
